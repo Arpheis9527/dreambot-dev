@@ -1413,6 +1413,18 @@ function wire() {
       }
     };
   }
+  if ($("btnForceIdle")) {
+    $("btnForceIdle").onclick = async () => {
+      try {
+        await api("/api/busy/reset", {});
+        V = await api("/api/state");
+        render();
+        alert("已解除忙碌状态");
+      } catch (e) {
+        alert("解除失败：" + (e.message || e));
+      }
+    };
+  }
   if ($("btnCheckUpdate")) {
     $("btnCheckUpdate").onclick = async () => {
       const bridge = window.DreamBotNative;

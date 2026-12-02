@@ -21,7 +21,7 @@ import (
 
 const (
 	macUpdateManifest = "https://github.com/Arpheis9527/dreambot-dev/releases/latest/download/mac-version.json"
-	macUpdateCode     = 55
+	macUpdateCode     = 56
 )
 
 type macAsset struct {

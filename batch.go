@@ -99,8 +99,9 @@ func (b *Batch) Start(p Plan) error {
 
 	go func() {
 		defer cancel()
-		defer b.finish()
 		b.loop(ctx, p)
+		b.set(func(pr *Progress) { pr.Step = "收尾中：刷新余额、写收益表" })
+		b.finish()
 		b.set(func(pr *Progress) {
 			pr.Running = false
 			pr.Step = "结束"
@@ -488,12 +489,15 @@ func (b *Batch) HarvestNow(who []common.Address) error {
 
 	go func() {
 		defer cancel()
-		defer b.finish()
 		if err := b.harvest(ctx, who); err != nil {
 			b.st.Logf("bad", "收集未完成：%v", err)
+			b.set(func(pr *Progress) { pr.Step = "收尾中：刷新余额、写收益表" })
+			b.finish()
 			b.set(func(pr *Progress) { pr.Running = false; pr.Step = "收集未完成" })
 			return
 		}
+		b.set(func(pr *Progress) { pr.Step = "收尾中：刷新余额、写收益表" })
+		b.finish()
 		b.set(func(pr *Progress) {
 			pr.Running = false
 			pr.Step = "收完"
@@ -660,7 +664,9 @@ func (b *Batch) finish() {
 				b.st.Logf("warn", "写收益表失败：%v", werr)
 			} else {
 				b.st.Logf("ok", "已追加到 %s", filepath.Join(rootDir, "收益记录-"+group+".xlsx"))
-				refreshMasterBalances(context.Background(), b.run.chain, rootDir)
+				mctx, mcancel := context.WithTimeout(context.Background(), 20*time.Second)
+				refreshMasterBalances(mctx, b.run.chain, rootDir)
+				mcancel()
 				if err := rebuildStatsFiles(rootDir); err != nil {
 					b.st.Logf("warn", "重建总表失败：%v", err)
 				}

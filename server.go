@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -97,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/bindings/check", s.guard(s.handleBindingsCheck, false))
 	mux.HandleFunc("/api/champion/keepalive", s.guard(s.handleChampionKeepAlive, true))
 	mux.HandleFunc("/api/seat/transfer", s.guard(s.handleSeatTransfer, true))
+	mux.HandleFunc("/api/busy/reset", s.guard(s.handleBusyReset, true))
 	mux.HandleFunc("/api/update/check", s.guard(s.handleUpdateCheck, false))
 	mux.HandleFunc("/api/update/apply", s.guard(s.handleUpdateApply, true))
 	mux.HandleFunc("/api/deploy", s.guard(s.handleDeploy, true))
@@ -1360,4 +1361,17 @@ func (s *Server) handleSeatTransfer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.st.Logf("ok", "已转移 %d 个账号到组「%s」（链上名册/委托/资产不随组移动）", len(added), to)
 	s.writeJSON(w, 200, map[string]any{"added": added, "group": to})
+}
+
+// handleBusyReset 解除“批量已结束但仍显示忙碌”的卡死状态。
+func (s *Server) handleBusyReset(w http.ResponseWriter, r *http.Request) {
+	if s.batch.Running() {
+		s.fail(w, 400, fmt.Errorf("批量还在运行，先点停止"))
+		return
+	}
+	if busy := s.st.Busy(); busy != "" {
+		s.st.Logf("warn", "手动解除忙碌状态：%s", busy)
+		s.st.Idle()
+	}
+	s.ok(w)
 }
