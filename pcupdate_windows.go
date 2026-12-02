@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -21,7 +22,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://github.com/Arpheis9527/dreambot-dev/releases/latest/download/pc-version.json"
-	pcUpdateCode     = 53
+	pcUpdateCode     = 54
 )
 
 type pcManifest struct {
@@ -278,4 +279,41 @@ func startPCUpdate(newExe, target string) error {
 	cmd := exec.Command("cmd.exe", "/c", script, strconv.Itoa(os.Getpid()), newExe, target)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x00000008 | 0x00000200}
 	return cmd.Start()
+}
+
+// checkPCUpdate 查询 PC 版最新版本（供界面“检查更新”按钮用）。
+func checkPCUpdate(ctx context.Context) (*UpdateInfo, error) {
+	m, err := fetchPCManiifest()
+	if err != nil {
+		return nil, err
+	}
+	info := &UpdateInfo{
+		Current:     appVersion,
+		Latest:      m.VersionName,
+		Notes:       m.Notes,
+		DownloadURL: m.URL,
+		CanApply:    true,
+	}
+	info.Available = m.VersionCode > pcUpdateCode
+	if !info.Available {
+		info.Latest = appVersion
+	}
+	return info, nil
+}
+
+// applyPCUpdate 下载并校验新 exe，交给替换脚本后由调用方退出进程。
+func applyPCUpdate(ctx context.Context) error {
+	m, err := fetchPCManiifest()
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(os.TempDir(), "DreamBot-update-"+m.VersionName+".exe")
+	if err := downloadAndVerify(m.URL, m.SHA256, tmp); err != nil {
+		return err
+	}
+	return startPCUpdate(tmp, exe)
 }

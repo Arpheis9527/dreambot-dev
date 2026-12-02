@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,7 +21,7 @@ import (
 
 const (
 	macUpdateManifest = "https://github.com/Arpheis9527/dreambot-dev/releases/latest/download/mac-version.json"
-	macUpdateCode     = 53
+	macUpdateCode     = 54
 )
 
 type macAsset struct {
@@ -160,4 +161,64 @@ func macConfirm(text string) bool {
 		return false
 	}
 	return strings.Contains(string(out), "现在更新")
+}
+
+// checkPCUpdate 查询 macOS 最新版本（按 Intel/Apple 芯片选对应包）。
+func checkPCUpdate(ctx context.Context) (*UpdateInfo, error) {
+	m, err := fetchMacManifest()
+	if err != nil {
+		return nil, err
+	}
+	asset := m.Intel
+	if runtime.GOARCH == "arm64" {
+		asset = m.Arm
+	}
+	info := &UpdateInfo{
+		Current:     appVersion,
+		Latest:      m.VersionName,
+		Notes:       m.Notes,
+		DownloadURL: asset.URL,
+		CanApply:    true,
+	}
+	info.Available = m.VersionCode > macUpdateCode && asset.URL != ""
+	if !info.Available {
+		info.Latest = appVersion
+	}
+	return info, nil
+}
+
+// applyPCUpdate 下载新二进制，替换当前 .app 内的可执行文件；调用方随后退出。
+func applyPCUpdate(ctx context.Context) error {
+	m, err := fetchMacManifest()
+	if err != nil {
+		return err
+	}
+	asset := m.Intel
+	if runtime.GOARCH == "arm64" {
+		asset = m.Arm
+	}
+	if asset.URL == "" || asset.SHA256 == "" {
+		return fmt.Errorf("更新清单里没有当前芯片的安装包")
+	}
+	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("dreambot-mac-%d", m.VersionCode))
+	if err := downloadMac(asset.URL, asset.SHA256, tmp); err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	old := exe + ".old"
+	_ = os.Remove(old)
+	if err := os.Rename(exe, old); err != nil {
+		return err
+	}
+	if err := copyFile(tmp, exe); err != nil {
+		_ = os.Rename(old, exe)
+		return err
+	}
+	_ = os.Chmod(exe, 0o755)
+	_ = os.Remove(tmp)
+	_ = os.Remove(old)
+	return nil
 }

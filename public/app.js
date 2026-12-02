@@ -1414,10 +1414,32 @@ function wire() {
     };
   }
   if ($("btnCheckUpdate")) {
-    $("btnCheckUpdate").onclick = () => {
+    $("btnCheckUpdate").onclick = async () => {
       const bridge = window.DreamBotNative;
-      if (bridge && typeof bridge.checkUpdate === "function") bridge.checkUpdate();
-      else alert("电脑版请用交付包里的新版程序覆盖更新；安卓版会在启动和回到前台时自动检查。");
+      if (bridge && typeof bridge.checkUpdate === "function") {
+        bridge.checkUpdate();
+        return;
+      }
+      let r;
+      try {
+        r = await api("/api/update/check");
+      } catch (e) {
+        return alert("检查更新失败：" + (e.message || e));
+      }
+      if (r.error) return alert(r.error);
+      if (!r.available) return alert(`已是最新版本 ${r.current}`);
+      const lines = [`发现新版本 ${r.latest}（当前 ${r.current}）`];
+      if (r.notes) lines.push("", r.notes);
+      if (r.downloadUrl) lines.push("", "下载地址：", r.downloadUrl);
+      lines.push("", r.canApply ? "现在下载并安装吗？安装时程序会自动重启。" : "这个平台需要手动下载更新。");
+      const ok = await appConfirm(lines.join("\n"));
+      if (!ok || !r.canApply) return;
+      try {
+        await api("/api/update/apply", {});
+        alert("新版本已开始下载安装，程序会自动重启。");
+      } catch (e) {
+        alert("安装更新失败：" + (e.message || e));
+      }
     };
   }
   $("btnRun").onclick = async (e) => {

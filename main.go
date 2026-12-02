@@ -1,4 +1,4 @@
-//go:build !androidlib
+﻿//go:build !androidlib
 
 package main
 
@@ -82,8 +82,10 @@ func main() {
 		*idle = 0
 	}
 
-	// DreamBot 使用本地分发，不检查在线更新（避免误装到别的项目的版本）。
-	_ = noUpdateCheck
+	// 启动后自动检查更新：Windows/macOS 会提示下载安装；服务器模式与 -no-update-check 跳过。
+	if !*serverMode && !*noUpdateCheck {
+		go maybeCheckPCUpdate()
+	}
 
 	if *keyfile == "" {
 		root := dataRoot()
