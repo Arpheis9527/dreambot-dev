@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -95,6 +95,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/seat/remove", s.guard(s.handleSeatRemove, true))
 	mux.HandleFunc("/api/seat/remove-batch", s.guard(s.handleSeatRemoveBatch, true))
 	mux.HandleFunc("/api/bindings/check", s.guard(s.handleBindingsCheck, false))
+	mux.HandleFunc("/api/champion/keepalive", s.guard(s.handleChampionKeepAlive, true))
+	mux.HandleFunc("/api/seat/transfer", s.guard(s.handleSeatTransfer, true))
+	mux.HandleFunc("/api/update/check", s.guard(s.handleUpdateCheck, false))
+	mux.HandleFunc("/api/update/apply", s.guard(s.handleUpdateApply, true))
 	mux.HandleFunc("/api/deploy", s.guard(s.handleDeploy, true))
 	mux.HandleFunc("/api/attach", s.guard(s.handleAttach, true))
 	mux.HandleFunc("/api/delegate", s.guard(s.handleDelegate, true))
