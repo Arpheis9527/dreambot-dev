@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # DreamBot 服务器端一键安装（systemd）。适用于 Debian/Ubuntu 等。
 # 用法：
 #   sudo ./install-server.sh /path/to/DreamBot-Linux-amd64.zip包解压后的二进制
@@ -36,6 +36,12 @@ else
   echo "已存在口令文件 $PW_FILE，保留不变"
 fi
 
+KEYS_FILE="$(find "$DATA_DIR/data" -name keys.json -type f 2>/dev/null | sort | head -1 || true)"
+if [ -z "$KEYS_FILE" ]; then
+  KEYS_FILE="$DATA_DIR/data/keys.json"
+fi
+echo "使用密钥文件：$KEYS_FILE"
+
 cat > /etc/systemd/system/dreambot.service <<UNIT
 [Unit]
 Description=DreamBot server (auto daily)
@@ -47,7 +53,7 @@ Type=simple
 User=$SVC_USER
 Group=$SVC_USER
 WorkingDirectory=$DATA_DIR
-ExecStart=$APP_DIR/DreamBot -server -keys $DATA_DIR/data/keys.json -password-file $PW_FILE -daily-at $DAILY_AT -idle-lock 0
+ExecStart=$APP_DIR/DreamBot -server -keys $KEYS_FILE -password-file $PW_FILE -daily-at $DAILY_AT -idle-lock 0
 Restart=always
 RestartSec=10
 LimitNOFILE=65535
