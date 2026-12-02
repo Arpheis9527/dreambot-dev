@@ -21,7 +21,7 @@ import (
 
 const (
 	pcUpdateManifest = "https://github.com/Arpheis9527/dreambot-dev/releases/latest/download/pc-version.json"
-	pcUpdateCode     = 52
+	pcUpdateCode     = 53
 )
 
 type pcManifest struct {

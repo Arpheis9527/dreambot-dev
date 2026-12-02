@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"context"
@@ -452,6 +452,14 @@ func (b *Batch) loop(ctx context.Context, p Plan) {
 		if err != nil {
 			b.st.Logf("bad", "交易已确认，但读取最新场次失败：%v", err)
 			return
+		}
+		// 批量运行期间后台会暂停自动刷新，这里每笔交易后补一次界面数据刷新，
+		// 否则右侧账号列表会一直停在开跑前的“场次 0/12”。
+		if rctx, cancel := context.WithTimeout(ctx, 20*time.Second); true {
+			if rerr := b.run.refresh(rctx, refreshBalancesOnly); rerr != nil && ctx.Err() == nil {
+				b.st.Logf("warn", "界面数据刷新失败（不影响打局）：%v", rerr)
+			}
+			cancel()
 		}
 	}
 	b.st.Logf("warn", "已停止，已发送交易已等待回执")
