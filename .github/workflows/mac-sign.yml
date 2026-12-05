@@ -1,0 +1,46 @@
+name: mac-sign
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "下载 unsigned mac zip 的服务器目录"
+        required: false
+        default: "https://raterbot.site/dreambot"
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [intel, arm]
+    steps:
+      - name: 下载 unsigned 包
+        run: |
+          curl -fsSL "${{ inputs.base_url }}/DreamBot-macOS-${{ matrix.arch }}.zip" -o raw.zip
+          ls -lh raw.zip
+      - name: 解压
+        run: |
+          mkdir -p work
+          unzip -q raw.zip -d work
+          find work -maxdepth 3 -type d
+      - name: ad-hoc 签名
+        run: |
+          APP=$(find work -maxdepth 2 -name "DreamBot.app" -type d | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP" || true
+          codesign -dv --verbose=4 "$APP" 2>&1 | head -20
+      - name: 重新打包
+        run: |
+          cd work
+          DIR=$(ls -d DreamBot-macOS-*/ | head -1)
+          zip -qry ../signed.zip "$DIR"
+          cd ..
+          ls -lh signed.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-${{ matrix.arch }}
+          path: signed.zip
+          if-no-files-found: error
